@@ -796,7 +796,7 @@ def _persist_projected_messages(agent, turn, messages: list[dict[str, Any]]) -> 
     gateway re-write would re-INSERT the user turn."""
     if not turn.projected_messages:
         return False
-    from agent.message_metadata import append_message
+    from agent.message_metadata import append_message, stamp_fallback_answer
     projected_messages = turn.projected_messages
     # Turn-start persistence owns the accepted input. Codex's leading user item
     # only echoes its coerced wire text; later/nonmatching events remain real.
@@ -807,6 +807,7 @@ def _persist_projected_messages(agent, turn, messages: list[dict[str, Any]]) -> 
         projected_messages = projected_messages[1:]
     for projected_message in projected_messages:
         _redact_projected_assistant_row(projected_message)
+        stamp_fallback_answer(agent, projected_message)
         append_message(messages, projected_message)
     if getattr(agent, "_session_db", None) is None:
         return False

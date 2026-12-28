@@ -228,14 +228,62 @@ def typed_ask_fields(msg: Mapping[str, Any]) -> Optional[dict]:
     return None if typed is None else {TYPED_ASK: typed}
 
 
+FALLBACK_ANSWER = "fallback_answer"
+
+
+def _fallback_provider_label(provider: Any, owner: Any) -> Any:
+    """Prefer a credential owner's canonical custom ID, not its endpoint or display name."""
+    if isinstance(owner, dict) and (owner.get("name") or owner.get("provider_key")):
+        from hermes_cli.providers import custom_provider_slug
+        return custom_provider_slug(owner.get("name"), owner.get("provider_key"))
+    return provider
+
+
+def stamp_fallback_answer(agent: Any, message: dict[str, Any]) -> dict[str, Any]:
+    """Display-only provenance of a real Hermes fallback's text answer.
+
+    A temporary /model pick is not a fallback. The primary runtime is the
+    requested route; the live agent is the route that returned this message.
+    Never infer the serving deployment behind a router, or expose its URL.
+    """
+    if message.get("role") != "assistant" or message.get("tool_calls") or not message.get("content"):
+        return message
+    pre = getattr(agent, "_pre_agent_fallback", False) is True
+    if not pre and getattr(agent, "_provider_fallback_active", False) is not True:
+        return message
+    primary = getattr(agent, "_pre_agent_primary_route" if pre else "_primary_runtime", None)
+    if not isinstance(primary, dict):
+        return message
+    # The primary snapshot already carries frozen credential ownership. Do not recover that
+    # identity from the current config; a renamed or reassigned endpoint could mislabel history.
+    from agent.custom_entry_pool import SNAPSHOT_OWNER_KEY, runtime_entry_owner
+    provider = getattr(agent, "provider", None)
+    requested = (primary.get("model"), _fallback_provider_label(
+        primary.get("provider"), primary.get(SNAPSHOT_OWNER_KEY)))
+    served_owner = runtime_entry_owner(
+        provider, getattr(agent, "requested_provider", None), getattr(agent, "base_url", None))
+    served = (getattr(agent, "model", None), _fallback_provider_label(provider, served_owner))
+    if requested == served or not all(isinstance(value, str) and value for value in (*requested, *served)):
+        return message
+    _set_display_metadata_key(message, FALLBACK_ANSWER, {
+        "requested_model": requested[0], "requested_provider": requested[1],
+        "served_model": served[0], "served_provider": served[1],
+    })
+
+    return message
+
+
 def replay_metadata_fields(msg: Mapping[str, Any]) -> dict:
     """``scaffolding_replay_fields`` plus the typed-ask stamp (``previous_message`` must not read a
-    multimodal turn's flattened injected context back) and a live-voice row's spoken transcript,
-    which in-agent compaction reads (session_rules/voice_transcripts.py::user_row_content)."""
+    multimodal turn's flattened injected context back), a live-voice row's spoken transcript, and the
+    fallback answer route. Replayed rows may be re-persisted by compaction, but display metadata is
+    stripped from outgoing model inputs."""
     fields = scaffolding_replay_fields(msg)
     if (typed := typed_ask_text(msg)) is not None:
         fields["display_metadata"] = {**fields.get("display_metadata", {}), TYPED_ASK: typed}
     metadata = msg.get("display_metadata")
+    if isinstance(metadata, dict) and isinstance(fallback := metadata.get(FALLBACK_ANSWER), dict):
+        fields["display_metadata"] = {**fields.get("display_metadata", {}), FALLBACK_ANSWER: fallback}
     if isinstance(metadata, dict) and isinstance(spoken := metadata.get(VOICE_TRANSCRIPT_METADATA_KEY), str):
         fields["display_metadata"] = {**fields.get("display_metadata", {}), VOICE_TRANSCRIPT_METADATA_KEY: spoken}
     return fields

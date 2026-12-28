@@ -15,6 +15,7 @@ import { isTodoToolName } from '@/lib/todos'
 import { parseReplyTo } from '@/store/reply-target'
 import type { MessageReaction, SessionMessage } from '@/types/hermes'
 
+import { parseFallbackAnswer } from './fallback-answer'
 import { startsHiddenTurn } from './hidden-turn'
 import { asyncResultBody, internalNotificationNotice } from './internal-notification'
 import {
@@ -523,6 +524,13 @@ function pluginCardField(message: SessionMessage): Pick<ChatMessage, 'pluginCard
   return pluginCard ? { pluginCard } : {}
 }
 
+function displayMetadataFields(message: SessionMessage): Pick<ChatMessage, 'pluginCard' | 'fallbackAnswer'> {
+  const fallbackAnswer =
+    message.role === 'assistant' ? parseFallbackAnswer(parseDisplayMetadata(message.display_metadata)?.fallback_answer) : undefined
+
+  return { ...pluginCardField(message), ...(fallbackAnswer ? { fallbackAnswer } : {}) }
+}
+
 /** An assistant row read into the tool bubble before it. A reply stopped after a
  *  tool round folds in here, and its row still says the reply was stopped. */
 function foldIntoToolBubble(
@@ -533,6 +541,8 @@ function foldIntoToolBubble(
 ): void {
   bubble.parts = [...bubble.parts, ...parts]
   bubble.durableComplete = durableComplete
+  // The final assistant row, not an earlier tool round, owns the answer route.
+  bubble.fallbackAnswer = displayMetadataFields(message).fallbackAnswer
 
   if (messageInterrupted(message.display_metadata)) {
     bubble.interrupted = true
@@ -1020,7 +1030,7 @@ export function toChatMessages(messages: SessionMessage[]): ChatMessage[] {
       ...asyncResultField(message, content),
       ...legacyNoticeField(message, content),
       ...scheduledReportField(message),
-      ...pluginCardField(message),
+      ...displayMetadataFields(message),
       timestamp: earliestTimestamp(message.timestamp, ...parts.map(part => part.timestamp)),
       ...(rowId !== undefined ? { rowId } : {}),
       ...messageUidField(message),

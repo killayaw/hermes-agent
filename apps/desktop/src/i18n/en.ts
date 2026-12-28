@@ -4928,6 +4928,8 @@ export const en: Translations = {
   assistant: {
     thread: {
       loadingSession: 'Loading session',
+      fallbackAnswerServed: (model, provider) => `Answered via fallback: ${model} (${provider})`,
+      fallbackAnswerRequested: (model, provider) => `Requested: ${model} (${provider})`,
       showEarlier: 'Show earlier messages',
       showNewer: 'Show newer messages',
       loadingResponse: 'Hermes is loading a response',

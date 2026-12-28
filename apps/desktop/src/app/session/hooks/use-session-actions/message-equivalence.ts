@@ -1,4 +1,5 @@
 import type { ChatMessage } from '@/lib/chat-messages'
+import { fallbackAnswersEquivalent } from '@/lib/chat-messages/fallback-answer'
 
 import { persistedTurnsEquivalent } from './pending-turn-identity'
 
@@ -38,6 +39,7 @@ const COMPARED_FIELDS = [
   'asyncResultKind',
   'legacyProcessNotice',
   'pluginCard',
+  'fallbackAnswer',
   'id',
   'role',
   'pending',
@@ -188,6 +190,7 @@ const FLAG_FIELDS = ['interim', 'queuedTurnStarted', 'continued', 'voiceAside', 
 
 const flagsDiffer = (a: ChatMessage, b: ChatMessage) =>
   a.pluginCard?.cardId !== b.pluginCard?.cardId ||
+  !fallbackAnswersEquivalent(a.fallbackAnswer, b.fallbackAnswer) ||
   FLAG_FIELDS.some(field => (a[field] ?? false) !== (b[field] ?? false))
 
 // Structured display descriptors — the error card (errorSurface) and the

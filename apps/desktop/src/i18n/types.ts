@@ -4382,6 +4382,8 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
   assistant: {
     thread: DataPolicyErrorCopy & {
       loadingSession: string
+      fallbackAnswerServed: (model: string, provider: string) => string
+      fallbackAnswerRequested: (model: string, provider: string) => string
       showEarlier: string
       showNewer: string
       loadingResponse: string

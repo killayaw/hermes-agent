@@ -501,10 +501,18 @@ function turnRowsMeta(
 
 /** What AssistantMessage's footer gates on: sealed interims drop the footer, and Branch reads the
  *  sessions of the reply's active stored rows (branchableAt). */
-function footerGates(message: ChatMessage): { branchRowSessions?: string[]; interim?: true } {
+function footerGates(message: ChatMessage): {
+  branchRowSessions?: string[]
+  interim?: true
+  fallbackAnswer?: ChatMessage['fallbackAnswer']
+} {
   const sessions = branchRowSessions(message)
 
-  return { ...(message.interim ? { interim: true as const } : {}), ...(sessions ? { branchRowSessions: sessions } : {}) }
+  return {
+    ...(message.interim ? { interim: true as const } : {}),
+    ...(sessions ? { branchRowSessions: sessions } : {}),
+    ...(message.fallbackAnswer ? { fallbackAnswer: message.fallbackAnswer } : {})
+  }
 }
 
 // A prompt's send identity, which outlives its live → stored re-key (voice captions anchor on it),

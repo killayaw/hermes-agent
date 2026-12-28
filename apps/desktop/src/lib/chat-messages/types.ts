@@ -6,6 +6,7 @@ import type { ToolResultMetadata } from '@/lib/tool-result-metadata'
 import type { ReplyTarget } from '@/store/reply-target'
 import type { MessageReaction, SessionMessage, UsageStats } from '@/types/hermes'
 
+import type { FallbackAnswer } from './fallback-answer'
 import type { ScheduledReportContent } from './scheduled-report'
 
 export interface TimelinePartMetadata {
@@ -76,6 +77,8 @@ export type ChatMessage = {
   id: string
   role: SessionMessage['role']
   parts: ChatMessagePart[]
+  /** Actual fallback response route, independent of the next-turn model selection. */
+  fallbackAnswer?: FallbackAnswer
   /** Display-only report projection; never replaces stored/model-facing content. */
   scheduledReport?: ScheduledReportContent
   /** Result body only; the system text remains the compact completion label. */
