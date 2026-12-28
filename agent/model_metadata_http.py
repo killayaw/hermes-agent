@@ -119,6 +119,28 @@ def stream(url: str, *, headers=None, params=None, timeout=10.0, verify=None):
         finally:
             bounded.value.close()
 
+
+@contextmanager
+def catalog_stream(url: str, *, headers=None, params=None, timeout=10.0, verify=None):
+    """Read model metadata; a rejected scoped DeepInfra JWT may use its public catalog."""
+    with stream(url, headers=headers, params=params, timeout=timeout, verify=verify) as response:
+        # This exact public GET can reject inference JWTs, despite being anonymously
+        # available. Never retry an ordinary key, a forbidden request, or another host.
+        retry_public = (
+            response.status_code == 401
+            and url == "https://api.deepinfra.com/v1/openai/models"
+            and any(k.lower() == "authorization" and v.startswith("Bearer jwt:")
+                    for k, v in (headers or {}).items())
+        )
+        if not retry_public:
+            yield response
+            return
+    # Close the rejected response before fetching just the public model metadata.
+    # Do not borrow another credential or reuse any custom authentication headers.
+    with stream(url, headers={}, params=params, timeout=timeout, verify=verify) as response:
+        yield response
+
+
 def get(url: str, *, headers=None, params=None, timeout=10.0, verify=None):
     with stream(url, headers=headers, params=params, timeout=timeout, verify=verify) as response:
         return response

@@ -1034,7 +1034,7 @@ def fetch_endpoint_model_metadata(base_url: str, api_key: object = "", force_ref
         url = request_candidate.rstrip("/") + "/models"
         try:
             params = _MODELS_QUERY_BY_HOST.get(base_url_hostname(normalized))
-            with model_metadata_http.stream(url, headers=headers, params=params, timeout=(5, 10), verify=verify) as response:
+            with model_metadata_http.catalog_stream(url, headers=headers, params=params, timeout=(5, 10), verify=verify) as response:
                 if response.status_code in (401, 403):
                     logger.debug("Model metadata probe received HTTP %s from %s; stopping candidate probing", response.status_code, url)
                     break
