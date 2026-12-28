@@ -21,6 +21,9 @@ export interface SettingsPagesCopy {
     archivedDesc: string
     view: string
     hide: string
+    allWorkspaces: string
+    searchTitlesPreviews: string
+    matchingCount: (visible: number, total: number) => string
   }
   gateway: {
     connectionMode: string
@@ -91,7 +94,10 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: 'Archived chats',
       archivedDesc: 'Unarchive chats or delete them permanently.',
       view: 'View archive',
-      hide: 'Hide archive'
+      hide: 'Hide archive',
+      allWorkspaces: 'All workspaces',
+      searchTitlesPreviews: 'Search titles and previews',
+      matchingCount: (visible, total) => `Showing ${visible} of ${total}`
     },
     intro: {
       account: 'Your Nous account: plan, credits and payment. The same on every device you sign in to.',
@@ -175,7 +181,10 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: 'Discussions archivées',
       archivedDesc: 'Désarchivez des discussions ou supprimez-les définitivement.',
       view: 'Voir les archives',
-      hide: 'Masquer les archives'
+      hide: 'Masquer les archives',
+      allWorkspaces: 'Tous les espaces de travail',
+      searchTitlesPreviews: 'Rechercher dans les titres et aperçus',
+      matchingCount: (visible, total) => `${visible} sur ${total}`
     },
     intro: {
       account:
@@ -260,7 +269,10 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: 'Archivierte Chats',
       archivedDesc: 'Chats wiederherstellen oder endgültig löschen.',
       view: 'Archiv anzeigen',
-      hide: 'Archiv ausblenden'
+      hide: 'Archiv ausblenden',
+      allWorkspaces: 'Alle Arbeitsbereiche',
+      searchTitlesPreviews: 'Titel und Vorschauen durchsuchen',
+      matchingCount: (visible, total) => `${visible} von ${total} angezeigt`
     },
     intro: {
       account: 'Dein Nous-Konto: Tarif, Guthaben und Zahlung. Auf jedem Gerät gleich, auf dem du angemeldet bist.',
@@ -341,7 +353,10 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: 'Chats archivados',
       archivedDesc: 'Desarchiva chats o elimínalos para siempre.',
       view: 'Ver archivo',
-      hide: 'Ocultar archivo'
+      hide: 'Ocultar archivo',
+      allWorkspaces: 'Todos los espacios de trabajo',
+      searchTitlesPreviews: 'Buscar en títulos y vistas previas',
+      matchingCount: (visible, total) => `Mostrando ${visible} de ${total}`
     },
     intro: {
       account: 'Tu cuenta de Nous: plan, créditos y pago. Igual en cada dispositivo donde inicies sesión.',
@@ -422,12 +437,14 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: 'アーカイブ済みのチャット',
       archivedDesc: 'チャットをアーカイブから戻すか、完全に削除します。',
       view: 'アーカイブを表示',
-      hide: 'アーカイブを隠す'
+      hide: 'アーカイブを隠す',
+      allWorkspaces: 'すべてのワークスペース',
+      searchTitlesPreviews: 'タイトルとプレビューを検索',
+      matchingCount: (visible, total) => `${total} 件中 ${visible} 件を表示`
     },
     intro: {
       account: 'Nous アカウント：プラン、クレジット、支払い。サインインしたどのデバイスでも同じです。',
-      gateways:
-        'エージェントが動く場所と、Hermes が接続できるマシン。エージェントは接続したマシンから検出されます。',
+      gateways: 'エージェントが動く場所と、Hermes が接続できるマシン。エージェントは接続したマシンから検出されます。',
       sessions: 'すべてのエージェントのチャット履歴と、新しいチャットの開始場所。',
       about: 'このアプリとマシンのバージョン情報。'
     },
@@ -499,7 +516,10 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: '已归档的对话',
       archivedDesc: '取消归档对话，或将其永久删除。',
       view: '查看归档',
-      hide: '隐藏归档'
+      hide: '隐藏归档',
+      allWorkspaces: '所有工作区',
+      searchTitlesPreviews: '搜索标题和预览',
+      matchingCount: (visible, total) => `显示 ${visible} / ${total} 项`
     },
     intro: {
       account: '你的 Nous 账户：套餐、额度和付款。在你登录的每台设备上都一样。',
@@ -575,7 +595,10 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: '已封存的對話',
       archivedDesc: '取消封存對話，或將其永久刪除。',
       view: '檢視封存',
-      hide: '隱藏封存'
+      hide: '隱藏封存',
+      allWorkspaces: '所有工作區',
+      searchTitlesPreviews: '搜尋標題和預覽',
+      matchingCount: (visible, total) => `顯示 ${visible} / ${total} 項`
     },
     intro: {
       account: '你的 Nous 帳戶：方案、點數和付款。在你登入的每部裝置上都相同。',
@@ -651,11 +674,15 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: 'Архивные чаты',
       archivedDesc: 'Верните чаты из архива или удалите их навсегда.',
       view: 'Открыть архив',
-      hide: 'Скрыть архив'
+      hide: 'Скрыть архив',
+      allWorkspaces: 'Все рабочие области',
+      searchTitlesPreviews: 'Поиск по заголовкам и превью',
+      matchingCount: (visible, total) => `Показано ${visible} из ${total}`
     },
     intro: {
       account: 'Ваш аккаунт Nous: тариф, кредиты и оплата. Одинаков на всех устройствах, где вы вошли.',
-      gateways: 'Где работают ваши агенты и какие компьютеры доступны Hermes. Агенты обнаруживаются на подключённых вами компьютерах.',
+      gateways:
+        'Где работают ваши агенты и какие компьютеры доступны Hermes. Агенты обнаруживаются на подключённых вами компьютерах.',
       sessions: 'История чатов и место, где начинаются новые чаты, для всех агентов.',
       about: 'Версии этого приложения и ваших компьютеров.'
     },
@@ -734,7 +761,10 @@ const COPY: Record<BundledLocale, SettingsPagesCopy> = {
       archived: 'المحادثات المؤرشفة',
       archivedDesc: 'ألغِ أرشفة المحادثات أو احذفها نهائيًا.',
       view: 'عرض الأرشيف',
-      hide: 'إخفاء الأرشيف'
+      hide: 'إخفاء الأرشيف',
+      allWorkspaces: 'كل مساحات العمل',
+      searchTitlesPreviews: 'البحث في العناوين والمعاينات',
+      matchingCount: (visible, total) => `عرض ${visible} من ${total}`
     },
     intro: {
       account: 'حسابك في Nous: الخطة والأرصدة والدفع. هو نفسه على كل جهاز تسجّل الدخول منه.',

@@ -1,6 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useId, useState } from 'react'
 
+import { $apiRequestScope } from '@/api/client'
 import { restoreListedSession } from '@/app/session/hooks/use-session-actions/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -28,6 +29,7 @@ import { usePortalShell } from '@/store/shell-variant'
 import { listEveryArchivedSession } from '@/store/sidebar-archive'
 import type { SessionInfo } from '@/types/hermes'
 
+import { ArchiveFilterControls, useArchiveFilters } from './archived-session-filters'
 import { AUTO_ARCHIVE_PERIODS, useAutoArchiveConfig } from './auto-archive'
 import { EmptyState, ListRow, SectionHeading, SettingsContent, SettingsSkeleton, ToggleRow } from './primitives'
 import {
@@ -57,6 +59,7 @@ interface SessionsSettingsProps {
 export function SessionsSettings({ subpage }: SessionsSettingsProps = {}) {
   useSettingDeepLink('sessions', page => subpage === undefined || page === subpage)
   const redesign = usePortalShell()
+  const { connectionId, profile } = useStore($apiRequestScope)
 
   if (subpage === 'default-directory') {
     return (
@@ -66,7 +69,12 @@ export function SessionsSettings({ subpage }: SessionsSettingsProps = {}) {
     )
   }
 
-  return <ArchivedSessionsSettings includeDefaultDirectory={redesign || subpage === undefined} />
+  return (
+    <ArchivedSessionsSettings
+      includeDefaultDirectory={redesign || subpage === undefined}
+      key={JSON.stringify([connectionId, profile])}
+    />
+  )
 }
 
 function archivedSessionKey(session: Pick<SessionInfo, 'connection_id' | 'id' | 'profile'>): string {
@@ -92,7 +100,7 @@ function useArchivedSessions(wanted: boolean, failedLoad: string) {
     let live = true
 
     listEveryArchivedSession()
-      .then(rows => live && setLocalSessions(rows))
+      .then(rows => live && setLocalSessions(rows.filter(row => row.archived)))
       .catch(err => live && notifyError(err, failedLoad))
       .finally(() => live && setLoaded(true))
 
@@ -118,6 +126,8 @@ function ArchivedSessionsSettings({ includeDefaultDirectory }: { includeDefaultD
   const wantsList = archiveOpen || !redesign
   const { loaded, sessions, setLocalSessions } = useArchivedSessions(wantsList, s.failedLoad)
   const loading = wantsList && !loaded
+  const filters = useArchiveFilters(sessions)
+  const visibleSessions = filters.visibleSessions
 
   const unarchive = useCallback(
     async (session: SessionInfo) => {
@@ -184,6 +194,7 @@ function ArchivedSessionsSettings({ includeDefaultDirectory }: { includeDefaultD
   const linkedSession = useDeepLinkHighlight({
     elementId: id => `archived-session-${id}`,
     param: 'session',
+    onResolve: filters.reset,
     ready: id => !loading && (archiveOpen || !redesign) && sessions.some(session => session.id === id)
   })
 
@@ -200,8 +211,10 @@ function ArchivedSessionsSettings({ includeDefaultDirectory }: { includeDefaultD
     sessions.length === 0 ? (
       <EmptyState description={s.emptyArchivedDesc} title={s.emptyArchivedTitle} />
     ) : (
-      <div className="grid gap-1">
-        {sessions.map(session => {
+      <div className="grid gap-2">
+        <ArchiveFilterControls filters={filters} total={sessions.length} />
+        {visibleSessions.length === 0 && <EmptyState title={t.sidebar.noFilterMatches} />}
+        {visibleSessions.map(session => {
           const label = pathLeaf(session.cwd)
           const rowKey = archivedSessionKey(session)
           const busy = busyKey === rowKey

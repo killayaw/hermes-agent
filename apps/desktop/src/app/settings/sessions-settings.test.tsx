@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { $apiRequestScope } from '@/api/client'
 import { setSessionArchived } from '@/hermes'
 import { en } from '@/i18n/en'
 import { rememberArchivedSession, resetArchiveUndoHistory, takeLastArchivedSession } from '@/store/archive-undo'
@@ -65,6 +66,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   resetArchiveUndoHistory()
+  $apiRequestScope.set({ connectionId: null, profile: null })
 })
 
 describe('SessionsSettings unarchive', () => {
@@ -190,6 +192,124 @@ describe('SessionsSettings archive load', () => {
 
     expect(await screen.findByText('archived room')).toBeTruthy()
     expect(listEveryArchivedSession).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SessionsSettings archive filters', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn()
+  })
+
+  const copy = settingsPagesCopy('en').archiveChats
+  const archiveRow = (id: string, title: string, cwd: string, preview = ''): SessionInfo => ({
+    ...archivedMatrixSession,
+    cwd,
+    id,
+    title,
+    preview,
+    source: 'desktop'
+  })
+  const rows = [
+    archiveRow('alpha', 'Batch report', '/home/alpha/project', 'Daily inventory'),
+    archiveRow('nested', 'Nested work', '/home/alpha/project/sub', 'Batch notes'),
+    archiveRow('beta', 'Other work', '/home/beta/project', 'Other inventory'),
+    archiveRow('neighbour', 'Neighbour work', '/home/alpha/project-copy'),
+    archiveRow('unfiled', 'Unfiled work', ''),
+    { ...archiveRow('live', 'Live work', '/home/live'), archived: false }
+  ]
+
+  async function openArchive() {
+    render(<SessionsSettings />)
+    fireEvent.click(await screen.findByRole('button', { name: copy.view }))
+    await screen.findByRole('searchbox', { name: copy.searchTitlesPreviews })
+  }
+
+  async function pickWorkspace(name: string) {
+    fireEvent.click(screen.getByRole('combobox', { name: en.settings.sections.workspace }))
+    fireEvent.click(await screen.findByRole('option', { name }))
+  }
+
+  it('searches title and preview, combines with a full-path workspace, and reports no results', async () => {
+    listEveryArchivedSession.mockResolvedValue(rows)
+    await openArchive()
+
+    expect(screen.getByText(copy.matchingCount(5, 5))).toBeTruthy()
+    expect(screen.queryByText('Live work')).toBeNull()
+    const search = screen.getByRole('searchbox', { name: copy.searchTitlesPreviews })
+    fireEvent.change(search, { target: { value: '  BATCH  ' } })
+    expect(screen.getByText('Batch report')).toBeTruthy()
+    expect(screen.getByText('Nested work')).toBeTruthy()
+    expect(screen.queryByText('Other work')).toBeNull()
+    expect(screen.getByText(copy.matchingCount(2, 5))).toBeTruthy()
+
+    await pickWorkspace('/home/beta/project')
+    expect(screen.getByText(en.sidebar.noFilterMatches)).toBeTruthy()
+    expect(screen.queryByText(en.settings.sessions.emptyArchivedTitle)).toBeNull()
+    expect(screen.getByText(copy.matchingCount(0, 5))).toBeTruthy()
+
+    fireEvent.change(search, { target: { value: '' } })
+    expect(screen.getByText('Other work')).toBeTruthy()
+    expect(screen.queryByText('Batch report')).toBeNull()
+
+    await pickWorkspace('/home/alpha/project')
+    expect(screen.getByText('Batch report')).toBeTruthy()
+    expect(screen.getByText('Nested work')).toBeTruthy()
+    expect(screen.queryByText('Neighbour work')).toBeNull()
+    expect(screen.queryByText('Other work')).toBeNull()
+    expect(screen.getByText(copy.matchingCount(2, 5))).toBeTruthy()
+
+    await pickWorkspace(en.sidebar.noWorkspace)
+    expect(screen.getByText('Unfiled work')).toBeTruthy()
+    expect(screen.getByText(copy.matchingCount(1, 5))).toBeTruthy()
+    await pickWorkspace(copy.allWorkspaces)
+    expect(screen.getByText(copy.matchingCount(5, 5))).toBeTruthy()
+    expect(listEveryArchivedSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('distinguishes identical directories on different gateways', async () => {
+    listEveryArchivedSession.mockResolvedValue([
+      { ...rows[0], connection_id: 'gateway-a' },
+      { ...rows[2], connection_id: 'gateway-b', cwd: rows[0].cwd }
+    ])
+    await openArchive()
+    await pickWorkspace('/home/alpha/project · gateway-b')
+    expect(screen.getByText('Other work')).toBeTruthy()
+    expect(screen.queryByText('Batch report')).toBeNull()
+  })
+
+  it('restores only a filtered row and resets a now-unavailable workspace', async () => {
+    listEveryArchivedSession.mockResolvedValue(rows)
+    await openArchive()
+    await pickWorkspace('/home/beta/project')
+    expect(screen.getByText(copy.matchingCount(1, 5))).toBeTruthy()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: en.settings.sessions.unarchive })))
+
+    await waitFor(() => expect(setSessionArchived).toHaveBeenCalledWith('beta', false, undefined))
+    expect(screen.queryByText('Other work')).toBeNull()
+    expect(screen.getByText('Batch report')).toBeTruthy()
+    expect(screen.getByText(copy.matchingCount(4, 4))).toBeTruthy()
+  })
+
+  it('clears the old archive rows and filters on a connection/profile scope change', async () => {
+    listEveryArchivedSession.mockResolvedValueOnce(rows).mockResolvedValueOnce([rows[2]])
+    await openArchive()
+    fireEvent.change(screen.getByRole('searchbox', { name: copy.searchTitlesPreviews }), { target: { value: 'Batch' } })
+    await act(async () => $apiRequestScope.set({ connectionId: 'other', profile: 'worker' }))
+
+    expect(screen.queryByText('Batch report')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: copy.view }))
+    expect(await screen.findByText('Other work')).toBeTruthy()
+    expect((screen.getByRole('searchbox', { name: copy.searchTitlesPreviews }) as HTMLInputElement).value).toBe('')
+    expect(screen.getByText(copy.matchingCount(1, 1))).toBeTruthy()
+    expect(listEveryArchivedSession).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the true empty archive distinct from a filtered empty archive', async () => {
+    listEveryArchivedSession.mockResolvedValue([])
+    render(<SessionsSettings />)
+    fireEvent.click(await screen.findByRole('button', { name: copy.view }))
+    expect(await screen.findByText(en.settings.sessions.emptyArchivedTitle)).toBeTruthy()
+    expect(screen.queryByText(en.sidebar.noFilterMatches)).toBeNull()
   })
 })
 
